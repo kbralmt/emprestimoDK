@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Controle de Empréstimos</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#ffffff; --accent:#2b7cff; --muted:#6b7280;
+      --success:#16a34a; --danger:#ef4444; --glass: rgba(43,124,255,0.08);
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#eef2ff);}
+    .container{max-width:1200px;margin:24px auto;padding:20px;}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+    h1{margin:0;font-size:20px;color:#0f172a;}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px;}
+    .grid{display:grid;grid-template-columns: 480px 1fr; gap:18px;}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(15,23,42,0.06);}
+    label{display:block;font-size:13px;color:#0f172a;margin-bottom:6px;}
+    .row{display:flex;gap:10px;}
+    .input, input, select, textarea{width:100%;padding:10px;border:1px solid #e6e9f2;border-radius:8px;font-size:14px;background:#fff;}
+    .muted{color:var(--muted);font-size:13px;margin-top:6px;}
+    .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+    button{padding:9px 12px;border-radius:10px;border:0;font-weight:600;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-ghost{background:transparent;border:1px solid #e6e9f2}
+    .btn-green{background:var(--success);color:white}
+    .btn-red{background:var(--danger);color:white}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:10px;border-bottom:1px solid #f1f3f8;text-align:left;vertical-align:middle}
+    th{background:transparent;color:var(--muted);font-weight:600}
+    .nowrap{white-space:nowrap}
+    .pill{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px}
+    .pill.pending{background:#fff3cd;color:#92400e}
+    .pill.paid{background:#dcfce7;color:#064e3b}
+    .pill.quitado{background:#e6f4ff;color:#034a86}
+    .table-actions button{border-radius:8px;padding:6px 8px;font-size:12px}
+    .footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+    @media(max-width:980px){ .grid{grid-template-columns:1fr;} .card{padding:12px} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Controle de Empréstimos</h1>
+        <p class="lead">Cadastro, cálculo automático, vencimento automático de juros, pagamento de juros ou quitação total, edição, exportação e persistência local.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="exportBtn" class="btn-primary">Exportar (.xlsx / .csv)</button>
+        <button id="clearAllBtn" class="btn-ghost">Limpar Tudo</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Formulário -->
+      <div class="card">
+        <h3 style="margin-top:0">Novo Empréstimo</h3>
+
+        <div style="margin-top:10px">
+          <label>Nome do Cliente</label>
+          <input id="nome" class="input" placeholder="Ex: João Silva">
+        </div>
+
+        <div style="margin-top:10px">
+          <label>CPF / CNPJ</label>
+          <input id="cpf" class="input" placeholder="000.000.000-00 ou 00.000.000/0000-00">
+        </div>
+
+        <div style="margin-top:10px" class="row">
+          <div style="flex:1">
+            <label>Data do Empréstimo</label>
+            <input id="dataEmprestimo" type="date" class="input">
+          </div>
+          <div style="width:150px">
+            <label>Parcelas</label>
+            <input id="parcelas" type="number" min="1" value="1" class="input">
+          </div>
+        </div>
+
+        <div style="margin-top:10px" class="row">
+          <div style="flex:1">
+            <label>Valor Emprestado (R$)</label>
+            <input id="valor" type="number" min="0" step="0.01" class="input" placeholder="1000.00">
+          </div>
+          <div style="width:160px">
+            <label>Taxa de Juros (%)</label>
+            <input id="juros" type="number" min="0" step="0.01" value="0.00" class="input">
+          </div>
+        </div>
+
+        <div style="margin-top:10px" class="row">
+          <div style="flex:1">
+            <label>Tipo de vencimento dos juros</label>
+            <select id="tipoVencimento" class="input">
+              <option value="15dias">15 dias</option>
+              <option value="semanal">Semanal</option>
+              <option value="mensal">Mensal</option>
+            </select>
+          </div>
+          <div style="width:200px">
+            <label>Data de Vencimento dos Juros (calculada)</label>
+            <input id="vencimentoJuros" type="date" class="input" readonly>
+          </div>
+        </div>
+
+        <div style="margin-top:10px" class="row">
+          <div style="flex:1">
+            <label>Data Pagamento dos Juros (opcional)</label>
+            <input id="pagamentoJuros" type="date" class="input">
+          </div>
+          <div style="width:200px">
+            <label>Data Pagamento Total (opcional)</label>
+            <input id="pagamentoTotal" type="date" class="input">
+          </div>
+        </div>
+
+        <div style="margin-top:10px">
+          <label>Observações</label>
+          <textarea id="observacoes" rows="3" class="input" placeholder="Observações (opcional)"></textarea>
+        </div>
+
+        <div class="actions">
+          <button id="calcularBtn" class="btn-primary">Calcular</button>
+          <button id="addBtn" class="btn-green">Adicionar / Salvar</button>
+          <button id="limparBtn" class="btn-ghost">Limpar</button>
+          <button id="registrarPagamentoJurosBtn" class="btn-ghost" title="Registra o pagamento apenas do montante de juros">Registrar pagamento somente do juros</button>
+          <button id="registrarPagamentoTotalBtn" class="btn-red" title="Registra pagamento total (quita o empréstimo)">Registrar pagamento total</button>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <label>Valor do Juros (R$)</label>
+            <input id="valorJuros" class="input" readonly>
+          </div>
+          <div style="width:220px;min-width:160px">
+            <label>Total a Pagar (R$)</label>
+            <input id="totalPagar" class="input" readonly>
+          </div>
+          <div style="width:220px;min-width:160px">
+            <label>Valor da Parcela (R$)</label>
+            <input id="valorParcela" class="input" readonly>
+          </div>
+        </div>
+
+        <p class="muted">Dica: selecione o tipo de vencimento e clique em <strong>Calcular</strong>. Use "Registrar pagamento somente do juros" para marcar juros pagos; "Registrar pagamento total" quita o empréstimo.</p>
+      </div>
+
+      <!-- Tabela -->
+      <div class="card">
+        <h3 style="margin-top:0">Lista de Empréstimos</h3>
+        <div style="overflow:auto;max-height:620px;margin-top:8px">
+          <table id="table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th class="nowrap">CPF/CNPJ</th>
+                <th class="nowrap">Data</th>
+                <th class="nowrap">Valor</th>
+                <th class="nowrap">Juros (%)</th>
+                <th class="nowrap">Valor Juros</th>
+                <th class="nowrap">Parcelas</th>
+                <th class="nowrap">Valor Parcela</th>
+                <th class="nowrap">Total a Pagar</th>
+                <th class="nowrap">Venc. Juros</th>
+                <th class="nowrap">Pag. Juros</th>
+                <th class="nowrap">Pag. Total</th>
+                <th class="nowrap">Status</th>
+                <th>Observações</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="footer">
+          <small>Dados salvos localmente no seu navegador. Use "Exportar" para gerar um arquivo.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SheetJS para export xlsx -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    // Elements
+    const nomeEl = $('nome'), cpfEl = $('cpf'), dataEmprestimoEl = $('dataEmprestimo'),
+          valorEl = $('valor'), jurosEl = $('juros'), parcelasEl = $('parcelas'),
+          tipoVencEl = $('tipoVencimento'), vencimentoJurosEl = $('vencimentoJuros'),
+          pagamentoJurosEl = $('pagamentoJuros'), pagamentoTotalEl = $('pagamentoTotal'),
+          observacoesEl = $('observacoes'),
+          valorJurosEl = $('valorJuros'), totalPagarEl = $('totalPagar'), valorParcelaEl = $('valorParcela');
+
+    const tbody = $('tbody');
+    const STORAGE_KEY = 'controle_emprestimos_online_v2';
+    let registros = [];
+    let editarIndex = -1;
+
+    // Helper: add days
+    function addDays(date, days) {
+      const d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d;
+    }
+    // Helper: add months (preserve day as best possible)
+    function addMonths(date, months) {
+      const d = new Date(date);
+      const day = d.getDate();
+      d.setMonth(d.getMonth() + months);
+      // if month overflow, adjust
+      if (d.getDate() < day) {
+        d.setDate(0); // last day previous month
+      }
+      return d;
+    }
+    function toISODateInput(dt) {
+      if (!dt) return '';
+      const d = new Date(dt);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const dd = String(d.getDate()).padStart(2,'0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function carregar() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        registros = raw ? JSON.parse(raw) : [];
+      } catch(e) {
+        registros = [];
+      }
+      renderizarTabela();
+    }
+
+    function salvarLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+    }
+
+    function formatCurrency(v){
+      if (v === null || v === undefined || v === '') return '-';
+      return Number(v).toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
+    }
+    function formatDecimal(v){ return (Number(v) || 0).toFixed(2); }
+
+    // Calcula jurosTotal (simples: valor * juros%)
+    function calcularValores(valor, juros, parcelas, jurosPagoFlag=false, quitadoFlag=false) {
+      valor = Number(valor) || 0;
+      juros = Number(juros) || 0;
+      parcelas = Number(parcelas) || 1;
+      if (parcelas <= 0) parcelas = 1;
+
+      const jurosTotal = Number((valor * (juros/100)).toFixed(2));
+      const jurosRestante = jurosPagoFlag || quitadoFlag ? 0 : jurosTotal;
+      const total = quitadoFlag ? 0 : Number((valor + jurosRestante).toFixed(2));
+      const valorParcela = quitadoFlag ? 0 : Number((total / parcelas).toFixed(2));
+      return {jurosTotal, jurosRestante, total, valorParcela};
+    }
+
+    // calcula vencimento automaticamente baseado em tipo e data do empréstimo
+    function calcularVencimentoAutomatico(dataBase, tipo) {
+      const base = dataBase ? new Date(dataBase) : new Date();
+      let venc;
+      if (tipo === '15dias') {
+        venc = addDays(base, 15);
+      } else if (tipo === 'semanal') {
+        venc = addDays(base, 7);
+      } else { // mensal
+        venc = addMonths(base, 1);
+      }
+      return toISODateInput(venc);
+    }
+
+    // Atualiza vencimento quando tipo ou dataEmprestimo muda
+    tipoVencEl.addEventListener('change', ()=>{
+      const d = dataEmprestimoEl.value || new Date().toISOString().slice(0,10);
+      vencimentoJurosEl.value = calcularVencimentoAutomatico(d, tipoVencEl.value);
+    });
+    dataEmprestimoEl.addEventListener('change', ()=>{
+      const d = dataEmprestimoEl.value || new Date().toISOString().slice(0,10);
+      vencimentoJurosEl.value = calcularVencimentoAutomatico(d, tipoVencEl.value);
+    });
+
+    // evento calcular
+    $('calcularBtn').addEventListener('click', ()=>{
+      const v = valorEl.value;
+      const j = jurosEl.value;
+      const p = parcelasEl.value;
+      if (!v || Number(v) <= 0) { alert('Informe um valor válido para o empréstimo.'); return; }
+      const pagamentoJuros = pagamentoJurosEl.value ? true : false;
+      const pagamentoTotal = pagamentoTotalEl.value ? true : false;
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(v,j,p,pagamentoJuros,pagamentoTotal);
+      valorJurosEl.value = formatDecimal(jurosTotal);
+      totalPagarEl.value = formatDecimal(total);
+      valorParcelaEl.value = formatDecimal(valorParcela);
+      // calcula vencimento automático se não definido
+      if (!vencimentoJurosEl.value) {
+        vencimentoJurosEl.value = calcularVencimentoAutomatico(dataEmprestimoEl.value || new Date().toISOString().slice(0,10), tipoVencEl.value);
+      }
+    });
+
+    function limparFormulario() {
+      nomeEl.value = cpfEl.value = observacoesEl.value = '';
+      dataEmprestimoEl.value = vencimentoJurosEl.value = pagamentoJurosEl.value = pagamentoTotalEl.value = '';
+      valorEl.value = jurosEl.value = parcelasEl.value = '';
+      valorJurosEl.value = totalPagarEl.value = valorParcelaEl.value = '';
+      tipoVencEl.value = '15dias';
+      editarIndex = -1;
+    }
+    $('limparBtn').addEventListener('click', limparFormulario);
+
+    // Registrar pagamento somente do juros (marca juros como pago e seta data de pagamento)
+    $('registrarPagamentoJurosBtn').addEventListener('click', ()=>{
+      const dataPag = pagamentoJurosEl.value || new Date().toISOString().slice(0,10);
+      pagamentoJurosEl.value = dataPag;
+      // atualiza os campos de cálculo para refletir juros pago
+      const v = valorEl.value;
+      const j = jurosEl.value;
+      const p = parcelasEl.value || 1;
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(v,j,p,true,false);
+      valorJurosEl.value = formatDecimal(jurosTotal);
+      totalPagarEl.value = formatDecimal(total);
+      valorParcelaEl.value = formatDecimal(valorParcela);
+      alert('Pagamento de juros registrado no formulário. Clique em "Adicionar / Salvar" para persistir.');
+    });
+
+    // Registrar pagamento total (quita o empréstimo)
+    $('registrarPagamentoTotalBtn').addEventListener('click', ()=>{
+      const dataPag = pagamentoTotalEl.value || new Date().toISOString().slice(0,10);
+      pagamentoTotalEl.value = dataPag;
+      // recalcula exibindo quitado
+      const v = valorEl.value;
+      const j = jurosEl.value;
+      const p = parcelasEl.value || 1;
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(v,j,p,true,true);
+      valorJurosEl.value = formatDecimal(jurosTotal);
+      totalPagarEl.value = formatDecimal(total);
+      valorParcelaEl.value = formatDecimal(valorParcela);
+      alert('Pagamento total registrado no formulário. Clique em "Adicionar / Salvar" para persistir (isso irá marcar o registro como quitado).');
+    });
+
+    function adicionarOuSalvar() {
+      const nome = nomeEl.value.trim();
+      if (!nome) { alert('Nome do cliente é obrigatório.'); return; }
+      const cpf = cpfEl.value.trim();
+      const dataEmprestimo = dataEmprestimoEl.value || new Date().toISOString().slice(0,10);
+      const valor = Number(valorEl.value) || 0;
+      const juros = Number(jurosEl.value) || 0;
+      const parcelas = Number(parcelasEl.value) || 1;
+      const tipoVenc = tipoVencEl.value;
+      const vencimentoJuros = vencimentoJurosEl.value || calcularVencimentoAutomatico(dataEmprestimo, tipoVenc);
+      const pagamentoJuros = pagamentoJurosEl.value || null;
+      const pagamentoTotal = pagamentoTotalEl.value || null;
+      const observacoes = observacoesEl.value.trim();
+
+      const jurosPagoFlag = !!pagamentoJuros;
+      const quitadoFlag = !!pagamentoTotal;
+
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(valor, juros, parcelas, jurosPagoFlag, quitadoFlag);
+
+      const registro = {
+        nome, cpf, dataEmprestimo, tipoVenc, vencimentoJuros,
+        valor: Number(valor.toFixed(2)),
+        juros: Number(juros.toFixed(2)),
+        jurosTotal,
+        jurosPago: jurosPagoFlag,
+        jurosPagoEm: pagamentoJuros || null,
+        quitado: quitadoFlag,
+        quitadoEm: pagamentoTotal || null,
+        parcelas,
+        valorParcela,
+        total,
+        observacoes,
+        criadoEm: new Date().toISOString()
+      };
+
+      if (editarIndex >= 0) {
+        registros[editarIndex] = Object.assign({}, registros[editarIndex], registro);
+        editarIndex = -1;
+      } else {
+        registros.push(registro);
+      }
+
+      salvarLocal();
+      renderizarTabela();
+      limparFormulario();
+    }
+    $('addBtn').addEventListener('click', adicionarOuSalvar);
+
+    function renderizarTabela() {
+      tbody.innerHTML = '';
+      registros.forEach((r, i) => {
+        const tr = document.createElement('tr');
+
+        let statusLabel = 'Pendente';
+        let statusClass = 'pending';
+        if (r.quitado) { statusLabel = 'Quitado'; statusClass = 'quitado'; }
+        else if (r.jurosPago) { statusLabel = 'Juros Pago'; statusClass = 'paid'; }
+
+        tr.innerHTML = `
+          <td>${escapeHtml(r.nome)}</td>
+          <td class="nowrap">${escapeHtml(r.cpf || '')}</td>
+          <td class="nowrap">${escapeHtml(r.dataEmprestimo)}</td>
+          <td class="nowrap">${formatCurrency(r.valor)}</td>
+          <td class="nowrap">${formatDecimal(r.juros)}%</td>
+          <td class="nowrap">${formatCurrency(r.jurosTotal)}</td>
+          <td class="nowrap">${r.parcelas}</td>
+          <td class="nowrap">${formatCurrency(r.valorParcela)}</td>
+          <td class="nowrap">${formatCurrency(r.total)}</td>
+          <td class="nowrap">${escapeHtml(r.vencimentoJuros || '')}</td>
+          <td class="nowrap">${escapeHtml(r.jurosPagoEm || '')}</td>
+          <td class="nowrap">${escapeHtml(r.quitadoEm || '')}</td>
+          <td class="nowrap"><span class="pill ${statusClass}">${statusLabel}</span></td>
+          <td>${escapeHtml(r.observacoes || '')}</td>
+          <td class="table-actions nowrap">
+            <button data-action="toggleJuros" data-i="${i}" title="Marcar/Desmarcar juros pago">💲J</button>
+            <button data-action="registrarTotal" data-i="${i}" title="Registrar pagamento total (quitar)">🏁</button>
+            <button data-action="edit" data-i="${i}" title="Editar">✏️</button>
+            <button data-action="delete" data-i="${i}" title="Excluir">🗑️</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // event delegation
+      tbody.querySelectorAll('button').forEach(btn=>{
+        btn.addEventListener('click', (ev)=>{
+          const action = btn.dataset.action;
+          const idx = Number(btn.dataset.i);
+          if (action === 'toggleJuros') toggleJuros(idx);
+          if (action === 'registrarTotal') registrarPagamentoTotal(idx);
+          if (action === 'edit') editar(idx);
+          if (action === 'delete') excluir(idx);
+        });
+      });
+    }
+
+    function editar(i) {
+      const r = registros[i];
+      if (!r) return;
+      nomeEl.value = r.nome;
+      cpfEl.value = r.cpf;
+      dataEmprestimoEl.value = r.dataEmprestimo;
+      valorEl.value = r.valor;
+      jurosEl.value = r.juros;
+      parcelasEl.value = r.parcelas;
+      tipoVencEl.value = r.tipoVenc || '15dias';
+      vencimentoJurosEl.value = r.vencimentoJuros || '';
+      pagamentoJurosEl.value = r.jurosPagoEm || '';
+      pagamentoTotalEl.value = r.quitadoEm || '';
+      observacoesEl.value = r.observacoes;
+      valorJurosEl.value = formatDecimal(r.jurosTotal);
+      totalPagarEl.value = formatDecimal(r.total);
+      valorParcelaEl.value = formatDecimal(r.valorParcela);
+      editarIndex = i;
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    function excluir(i) {
+      if (!confirm('Excluir este registro?')) return;
+      registros.splice(i,1);
+      salvarLocal();
+      renderizarTabela();
+    }
+
+    function toggleJuros(i){
+      const r = registros[i];
+      if (!r) return;
+      if (r.jurosPago) {
+        r.jurosPago = false;
+        r.jurosPagoEm = null;
+      } else {
+        r.jurosPago = true;
+        r.jurosPagoEm = new Date().toISOString().slice(0,10);
+      }
+      // recalcular total e parcela considerando jurosPago
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(r.valor, r.juros, r.parcelas, r.jurosPago, r.quitado);
+      r.jurosTotal = jurosTotal;
+      r.total = total;
+      r.valorParcela = valorParcela;
+      salvarLocal();
+      renderizarTabela();
+    }
+
+    function registrarPagamentoTotal(i){
+      const r = registros[i];
+      if (!r) return;
+      if (!confirm('Registrar pagamento TOTAL e quitar este empréstimo?')) return;
+      r.quitado = true;
+      r.quitadoEm = new Date().toISOString().slice(0,10);
+      r.jurosPago = true;
+      r.jurosPagoEm = r.jurosPagoEm || r.quitadoEm;
+      // recalcular
+      const {jurosTotal, jurosRestante, total, valorParcela} = calcularValores(r.valor, r.juros, r.parcelas, true, true);
+      r.jurosTotal = jurosTotal;
+      r.total = total;
+      r.valorParcela = valorParcela;
+      salvarLocal();
+      renderizarTabela();
+    }
+
+    // Export
+    $('exportBtn').addEventListener('click', async ()=>{
+      if (!registros.length) { alert('Nenhum registro para exportar.'); return; }
+      const rows = registros.map(r => ({
+        "Nome": r.nome,
+        "CPF/CNPJ": r.cpf,
+        "Data Empréstimo": r.dataEmprestimo,
+        "Valor Emprestado (R$)": r.valor,
+        "Taxa Juros (%)": r.juros,
+        "Valor Juros (R$)": r.jurosTotal,
+        "Parcelas": r.parcelas,
+        "Valor Parcela (R$)": r.valorParcela,
+        "Total a Pagar (R$)": r.total,
+        "Tipo Vencimento": r.tipoVenc,
+        "Vencimento Juros": r.vencimentoJuros,
+        "Pagamento Juros Em": r.jurosPagoEm,
+        "Pagamento Total Em": r.quitadoEm,
+        "Status": r.quitado ? 'Quitado' : (r.jurosPago ? 'Juros Pago' : 'Pendente'),
+        "Observações": r.observacoes,
+        "Criado Em": r.criadoEm
+      }));
+
+      if (window.XLSX) {
+        try {
+          const ws = XLSX.utils.json_to_sheet(rows);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Empréstimos");
+          const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+          const blob = new Blob([wbout], {type:"application/octet-stream"});
+          const url = URL.createObjectURL(blob);
+          downloadUrl(url, 'controle_emprestimos.xlsx');
+          URL.revokeObjectURL(url);
+          return;
+        } catch(e) {
+          console.warn('Erro exportando xlsx, fallback para CSV', e);
+        }
+      }
+
+      // CSV fallback
+      const csv = toCSV(rows);
+      const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      downloadUrl(url, 'controle_emprestimos.csv');
+      URL.revokeObjectURL(url);
+    });
+
+    function toCSV(rows){
+      const keys = Object.keys(rows[0]);
+      const lines = [keys.join(';')];
+      rows.forEach(r=>{
+        const line = keys.map(k=>{
+          let v = r[k];
+          if (v === null || v === undefined) v = '';
+          v = String(v).replace(/"/g,'""');
+          if (v.includes(';') || v.includes(',') || v.includes('"') || v.includes('\n')) v = `"${v}"`;
+          return v;
+        }).join(';');
+        lines.push(line);
+      });
+      return lines.join('\r\n');
+    }
+
+    function downloadUrl(url, filename){
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // Limpar tudo
+    $('clearAllBtn').addEventListener('click', ()=>{
+      if (!confirm('Remover todos os registros salvos localmente?')) return;
+      registros = [];
+      salvarLocal();
+      renderizarTabela();
+    });
+
+    function escapeHtml(text) {
+      if (!text && text !== 0) return '';
+      return String(text).replace(/[&<>"'`]/g, s => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;', '`':'&#96;'
+      })[s]);
+    }
+
+    // inicializa
+    carregar();
+
+    // Inicial: definindo vencimento automático se quiser
+    if (!vencimentoJurosEl.value && dataEmprestimoEl.value) {
+      vencimentoJurosEl.value = calcularVencimentoAutomatico(dataEmprestimoEl.value, tipoVencEl.value);
+    }
+  </script>
+</body>
+</html>
